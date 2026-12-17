@@ -32,6 +32,10 @@ Amounts are stored as integer paise. Everything stays in IndexedDB on the device
 
 `standalone/index.html` is the earlier single-file version, kept for reference. It needs no build step.
 
+## Live site
+
+Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+
 ## Next
 
 See the build plan: templates, encrypted backup, and imports. Lent & borrowed, bills and net worth are done.
