@@ -1,32 +1,35 @@
 @import "tailwindcss";
 
 /* Theme tokens. Dark is the default; html.light swaps the values. */
+/* Theme tokens. Warm neutrals (paper and ink, not steel grey). Dark is the base; html.light swaps. */
 @theme {
-  --color-bg: #0e0f13;
-  --color-card: #181a20;
-  --color-card2: #20232b;
-  --color-line: #2a2d36;
-  --color-tx: #f2f3f5;
-  --color-mut: #8f94a0;
-  --color-acc: #7c6cff;
-  --color-acc-soft: #2b2560;
-  --color-grn: #3ecf8e;
-  --color-red: #ff6b6b;
-  --color-amb: #ffb547;
+  --color-bg: #121113;
+  --color-card: #1c1a1e;
+  --color-card2: #262329;
+  --color-line: #322e35;
+  --color-tx: #f5f1ec;
+  --color-mut: #a39b97;
+  --color-acc: #8577ff;
+  --color-acc-soft: #2e2852;
+  --color-grn: #4cd394;
+  --color-red: #ff7a70;
+  --color-amb: #ffbf5e;
+  --color-sun: #3a2a1f;
 }
 
 html.light {
-  --color-bg: #f4f5f8;
-  --color-card: #ffffff;
-  --color-card2: #eef0f4;
-  --color-line: #e1e4ea;
-  --color-tx: #15161b;
-  --color-mut: #646a78;
-  --color-acc: #5b4bff;
-  --color-acc-soft: #e9e6ff;
-  --color-grn: #12945c;
-  --color-red: #d93838;
-  --color-amb: #b86e00;
+  --color-bg: #f7f3ee;
+  --color-card: #fffdf9;
+  --color-card2: #f2ece4;
+  --color-line: #e8e0d5;
+  --color-tx: #1f1b17;
+  --color-mut: #6e655b;
+  --color-acc: #5847e6;
+  --color-acc-soft: #ece8ff;
+  --color-grn: #12895a;
+  --color-red: #cf3b30;
+  --color-amb: #a96400;
+  --color-sun: #fff0e2;
 }
 
 html { color-scheme: dark; }

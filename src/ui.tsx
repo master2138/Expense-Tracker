@@ -67,7 +67,7 @@ export function Card({ title, action, children, className = '' }: { title?: stri
     <section className={`mx-4 mt-4 rounded-2xl border border-line bg-card p-4 ${className}`}>
       {(title || action) && (
         <div className="mb-2 flex items-center justify-between">
-          {title && <h2 className="text-xs font-semibold uppercase tracking-wider text-mut">{title}</h2>}
+          {title && <h2 className="text-[15px] font-semibold text-tx">{title}</h2>}
           {action}
         </div>
       )}

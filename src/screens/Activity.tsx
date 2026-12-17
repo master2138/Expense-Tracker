@@ -189,7 +189,7 @@ function CategorySheet({ categories, selected, onChange, onClose }: {
       <p className="pb-2 text-sm text-mut">Pick one or more.</p>
       {groups.map(([title, list]) => list.length > 0 && (
         <section key={title} className="pb-3">
-          <h3 className="pb-1 text-xs font-semibold tracking-wider text-mut uppercase">{title}</h3>
+          <h3 className="pb-1 text-[13px] font-semibold text-mut">{title}</h3>
           <ul>
             {list.map((c) => (
               <PickRow key={c.id} label={c.name} icon={c.icon} colour={c.colour} on={sel.has(c.id!)} onClick={() => toggle(c.id!)} />

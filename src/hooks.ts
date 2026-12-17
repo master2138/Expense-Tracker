@@ -35,7 +35,9 @@ export function useSettings() {
     const map = new Map(rows.map((r) => [r.key, r.value]))
     return {
       hide: (map.get('hideAmounts') as boolean) ?? false,
-      theme: (map.get('theme') as Theme) ?? 'dark',
+      theme: (map.get('theme') as Theme) ?? 'system',
+      name: (map.get('name') as string) ?? '',
+      setName: (v: string) => setSetting('name', v.trim().slice(0, 40)),
       setHide: (v: boolean) => setSetting('hideAmounts', v),
       setTheme: (v: Theme) => setSetting('theme', v),
     }

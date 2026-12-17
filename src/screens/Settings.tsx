@@ -222,7 +222,7 @@ function CategoriesSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="Categories" onClose={onClose} footer={<PrimaryButton onClick={() => setEdit(null)}>Add category</PrimaryButton>}>
       {groups.map(([title, list]) => (
         <section key={title} className="mb-3">
-          <h3 className="mt-2 mb-1 text-xs font-semibold uppercase tracking-wider text-mut">{title}</h3>
+          <h3 className="mt-2 mb-1 text-[13px] font-semibold text-mut">{title}</h3>
           {list.map((c) => (
             <button key={c.id} onClick={() => setEdit(c)} className="flex min-h-12 w-full items-center gap-3 rounded-xl py-1.5 text-left active:bg-card2">
               <span className="grid h-10 w-10 flex-none place-items-center rounded-xl text-lg" style={{ background: c.colour + '26' }} aria-hidden="true">{c.icon}</span>
@@ -383,7 +383,7 @@ function BackupCard() {
 // ---------- Screen ----------
 
 export default function Settings(_props: Props) {
-  const { hide, setHide, theme, setTheme } = useSettings()
+  const { hide, setHide, theme, setTheme, name, setName } = useSettings()
   const { byCat } = useBudgets()
   const { categories, accounts } = useCatalog()
   const [sheet, setSheet] = useState<'budgets' | 'categories' | 'accounts' | null>(null)
@@ -395,6 +395,14 @@ export default function Settings(_props: Props) {
     <div className="pb-6">
       <ScreenHeader title="Settings" right={<IconButton icon="home" label="Back to home" onClick={() => { location.hash = "home" }} />} />
 
+      <Card title="You">
+        <label htmlFor="set-name" className="block text-sm text-mut">What should we call you?</label>
+        <input id="set-name" defaultValue={name} key={name} maxLength={40} autoComplete="given-name" placeholder="Your first name (optional)"
+          onBlur={(e) => { if (e.target.value.trim() !== name) { setName(e.target.value); toast(e.target.value.trim() ? 'Nice to meet you' : 'Name removed') } }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          className="mt-2 h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none placeholder:text-mut focus:border-acc" />
+        <p className="mt-2 text-xs text-mut">Only used for the greeting on Home. It stays on this phone.</p>
+      </Card>
       <Card title="Appearance">
         <div className="py-2">
           <Segmented<Theme> label="Theme" value={theme} onChange={setTheme}

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getSetting, setSetting, type Category, type Transaction } from '../db'
 import { toPaise, todayISO } from '../money'
 import { guessCategory, rememberPayee } from '../logic'
+import { entrySummary } from '../voice'
 import { dayLabel, haptic, isoOf, useCatalog } from '../hooks'
 import { Chip, Icon, Segmented, Sheet, toast } from '../ui'
 
@@ -213,13 +214,15 @@ export default function AddSheet({ tx, onClose }: { tx: Transaction | null; onCl
       <Segmented<Kind> label="Entry type" value={type} onChange={changeType}
         options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
 
-      {/* Amount */}
-      <div className="mt-2 text-center" aria-live="polite">
+      {/* Amount, with a receipt-style read-back of what will be saved */}
+      <div className="mt-3 rounded-3xl bg-linear-to-b from-sun to-card2 px-4 pt-3 pb-2 text-center" aria-live="polite">
         <p className={`flex items-baseline justify-center gap-1 font-bold tracking-tight ${amount ? (type === 'income' ? 'text-grn' : 'text-tx') : 'text-mut'}`}>
           <span className="text-2xl">₹</span>
           <span className="text-[40px] leading-[48px]" aria-label={`Amount ${groupIN(amount)} rupees`}>{groupIN(amount)}</span>
         </p>
-        <p className="min-h-5 text-sm text-red" role={error ? 'alert' : undefined}>{error}</p>
+        {error
+          ? <p className="min-h-5 pb-1 text-sm text-red" role="alert">{error}</p>
+          : <p className="min-h-5 truncate pb-1 text-sm text-mut">{payee.trim() ? entrySummary([titleCase(payee), catById.get(categoryId ?? -1)?.name, accounts.find((a) => a.id === accountId)?.name]) : (type === 'income' ? 'What came in?' : 'What did you spend on?')}</p>}
       </div>
 
       {/* Payee */}
@@ -227,8 +230,8 @@ export default function AddSheet({ tx, onClose }: { tx: Transaction | null; onCl
       <input id="add-payee" ref={payeeRef} value={payee} maxLength={60} autoComplete="off" enterKeyHint="done"
         onChange={(e) => setPayee(e.target.value)} onFocus={() => setPayeeFocus(true)} onBlur={() => setPayeeFocus(false)}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        placeholder={type === 'income' ? 'From (e.g. Employer)' : 'Payee or shop (e.g. Swiggy)'}
-        className="h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none placeholder:text-mut focus:border-acc" />
+        placeholder={type === 'income' ? 'Who paid you? (e.g. Salary)' : 'Where, or what for? (e.g. Chai & samosa)'}
+        className="mt-3 h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none placeholder:text-mut focus:border-acc" />
       {payeeFocus && suggestions.length > 0 && (
         <div role="group" aria-label="Recent payees" className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4">
           {suggestions.map((s) => (
@@ -290,7 +293,7 @@ export default function AddSheet({ tx, onClose }: { tx: Transaction | null; onCl
           <label htmlFor="add-note" className="mb-1 block text-xs font-medium text-mut">Note (optional)</label>
           <input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-            className="h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none focus:border-acc" />
+            className="mt-3 h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none focus:border-acc" />
           {type === 'expense' && (
             <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-card2 px-3">
               <span className="text-sm">One-off <span className="text-mut">(leave out of usual day)</span></span>
