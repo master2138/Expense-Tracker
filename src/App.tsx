@@ -7,16 +7,20 @@ import Activity from './screens/Activity'
 import Insights from './screens/Insights'
 import Settings from './screens/Settings'
 import AddSheet from './screens/AddSheet'
+import MoneyHub from './screens/MoneyHub'
+import EntrySheet from './screens/EntrySheet'
+import { autoLogBills } from './autolog'
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'activity', label: 'Activity', icon: 'list' },
   { id: 'insights', label: 'Insights', icon: 'chart' },
-  { id: 'settings', label: 'Settings', icon: 'gear' },
+  { id: 'money', label: 'Money', icon: 'wallet' },
 ]
+const ALL_TABS: Tab[] = ['home', 'activity', 'insights', 'money', 'settings']
 const tabFromHash = (): Tab => {
-  const h = location.hash.slice(1) as Tab
-  return TABS.some((t) => t.id === h) ? h : 'home'
+  const h = location.hash.slice(1).split('/')[0] as Tab
+  return ALL_TABS.includes(h) ? h : 'home'
 }
 
 export default function App() {
@@ -26,6 +30,7 @@ export default function App() {
 
   useEffect(() => {
     requestPersistence()
+    autoLogBills().catch(() => { /* never block start-up */ })
     // Home-screen shortcut "Add expense" opens /?add=1
     if (new URLSearchParams(location.search).get('add') === '1') {
       setEditing(null)
@@ -49,14 +54,17 @@ export default function App() {
     return () => mq.removeEventListener('change', apply)
   }, [theme])
 
-  const goTo = (t: Tab) => {
-    if (t === tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return }
-    history.replaceState(null, '', '#' + t)
+  const goTo = (t: Tab, sub?: string) => {
+    if (t === tab && !sub) { window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    history.replaceState(null, '', '#' + t + (sub ? '/' + sub : ''))
     setTab(t)
     window.scrollTo({ top: 0 })
   }
   const onAdd = () => { haptic(); setEditing(null) }
-  const onOpen = (t: Transaction) => setEditing(t)
+  // Expense/income open the editor; lend, borrow, repay and transfer open a details sheet.
+  const [viewing, setViewing] = useState<Transaction | undefined>(undefined)
+  const onOpen = (t: Transaction) => (t.type === 'expense' || t.type === 'income' ? setEditing(t) : setViewing(t))
+  const closeViewer = useCallback(() => setViewing(undefined), [])
   const closeEditor = useCallback(() => setEditing(undefined), [])
 
   return (
@@ -65,6 +73,7 @@ export default function App() {
         {tab === 'home' && <Home onAdd={onAdd} onOpen={onOpen} goTo={goTo} />}
         {tab === 'activity' && <Activity onOpen={onOpen} />}
         {tab === 'insights' && <Insights />}
+        {tab === 'money' && <MoneyHub onOpen={onOpen} />}
         {tab === 'settings' && <Settings />}
       </main>
 
@@ -83,6 +92,7 @@ export default function App() {
       </nav>
 
       {editing !== undefined && <AddSheet tx={editing} onClose={closeEditor} />}
+      {viewing && <EntrySheet tx={viewing} onClose={closeViewer} />}
       <Toaster />
     </div>
   )

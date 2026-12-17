@@ -22,6 +22,9 @@ const PATHS = {
   upload: 'M12 21V9M7 14l5-5 5 5M5 3h14',
   backspace: 'M21 5H8l-6 7 6 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM16 9l-6 6M10 9l6 6',
   calendar: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
+  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',
+  users: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.4M15.5 4.2a3.5 3.5 0 0 1 0 6.6',
+  receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',
 } as const
 export type IconName = keyof typeof PATHS
@@ -137,19 +140,35 @@ export function DayHeader({ date, total, hide }: { date: string; total: number; 
   )
 }
 
+/** Icon, sign and label for entry types other than plain expense/income. */
+export function txStyle(t: Transaction): { icon?: string; sign: '+' | '−' | ''; label?: string; tone: string } {
+  switch (t.type) {
+    case 'income': return { sign: '+', tone: 'text-grn' }
+    case 'transfer': return { icon: '🔁', sign: '', label: 'Transfer', tone: 'text-mut' }
+    case 'lend': return { icon: '🤝', sign: '−', label: 'Lent', tone: 'text-amb' }
+    case 'borrow': return { icon: '🤝', sign: '+', label: 'Borrowed', tone: 'text-amb' }
+    case 'repay':
+      if (t.forgiven) return { icon: '🕊️', sign: '', label: 'Forgiven', tone: 'text-mut' }
+      return t.direction === 'out'
+        ? { icon: '↩️', sign: '−', label: 'Paid back', tone: 'text-amb' }
+        : { icon: '↩️', sign: '+', label: 'Got back', tone: 'text-grn' }
+    default: return { sign: '−', tone: '' }
+  }
+}
+
 export function TxRow({ t, cat, acc, hide, onClick }: { t: Transaction; cat?: Category; acc?: Account; hide: boolean; onClick: () => void }) {
-  const isIn = t.type === 'income'
-  const title = t.payee || t.note || cat?.name || 'Entry'
-  const meta = [cat?.name, acc?.name, t.isOneOff ? 'one-off' : ''].filter(Boolean).join(' · ')
+  const st = txStyle(t)
+  const title = t.payee || t.note || st.label || cat?.name || 'Entry'
+  const meta = [st.label ?? cat?.name, acc?.name, t.billId ? 'bill' : '', t.isOneOff ? 'one-off' : ''].filter(Boolean).join(' · ')
+  const bg = st.icon ? 'var(--color-card2)' : (cat?.colour ?? '#90a4ae') + '26'
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left active:bg-card2">
-      <span className="grid h-11 w-11 flex-none place-items-center rounded-xl text-lg"
-        style={{ background: (cat?.colour ?? '#90a4ae') + '26' }} aria-hidden="true">{cat?.icon ?? '📦'}</span>
+      <span className="grid h-11 w-11 flex-none place-items-center rounded-xl text-lg" style={{ background: bg }} aria-hidden="true">{st.icon ?? cat?.icon ?? '📦'}</span>
       <span className="min-w-0 flex-1">
         <b className="block truncate font-semibold">{title}</b>
         <span className="block truncate text-xs text-mut">{meta}</span>
       </span>
-      <Money paise={t.amount} hide={hide} sign={isIn ? '+' : '−'} className={`font-semibold ${isIn ? 'text-grn' : ''}`} />
+      <Money paise={t.amount} hide={hide} sign={st.sign || undefined} className={`font-semibold ${st.tone}`} />
     </button>
   )
 }

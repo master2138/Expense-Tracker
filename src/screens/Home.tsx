@@ -6,7 +6,7 @@ import { usualDay } from '../logic'
 import { isoOf, monthRange, startOfMonth, useBudgets, useCatalog, useMonthTx, useSettings, type Tab } from '../hooks'
 import { Card, EmptyState, IconButton, Money, PrimaryButton, ScreenHeader, TxList, sortNewest } from '../ui'
 
-export type Props = { onAdd: () => void; onOpen: (t: Transaction) => void; goTo: (t: Tab) => void }
+export type Props = { onAdd: () => void; onOpen: (t: Transaction) => void; goTo: (t: Tab, sub?: string) => void }
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -78,7 +78,10 @@ export default function Home({ onAdd, onOpen, goTo }: Props) {
   const header = (
     <>
       <ScreenHeader title="Ledger" right={
-        <IconButton icon={hide ? 'eyeOff' : 'eye'} label={hide ? 'Show amounts' : 'Hide amounts'} onClick={() => setHide(!hide)} active={hide} />
+        <>
+          <IconButton icon={hide ? 'eyeOff' : 'eye'} label={hide ? 'Show amounts' : 'Hide amounts'} onClick={() => setHide(!hide)} active={hide} />
+          <IconButton icon="gear" label="Settings" onClick={() => goTo('settings')} />
+        </>
       } />
       <p className="-mt-2 px-4 text-sm text-mut">{greeting()}</p>
     </>

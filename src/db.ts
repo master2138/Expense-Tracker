@@ -28,6 +28,10 @@ export interface Transaction {
   source: 'manual' | 'template' | 'import'
   personId?: number
   billId?: number
+  /** For 'repay': 'in' = the person paid me back, 'out' = I paid the person back. */
+  direction?: 'in' | 'out'
+  /** For 'repay': written off. Settles the person's balance but moves no money. */
+  forgiven?: boolean
   isOneOff: boolean
   createdAt: number
   updatedAt: number
@@ -47,7 +51,19 @@ export interface Category {
 export interface Payee { name: string; categoryId: number; lastUsed: number }
 export interface Template { id?: number; name: string; amount: number; categoryId: number; accountId: number }
 export interface Person { id?: number; name: string; note?: string }
-export interface Bill { id?: number; name: string; accountId: number; dueDay: number; amount: number; endDate?: string; autoLog: boolean }
+export type BillKind = 'bill' | 'emi' | 'card' | 'subscription'
+export interface Bill {
+  id?: number
+  name: string
+  kind?: BillKind
+  accountId: number // pay-from account
+  categoryId?: number // category used when it is marked paid (defaults to "Bills")
+  dueDay: number // 1–31; clamped to the month's last day
+  amount: number // paise; 0 = varies (asked when marking paid)
+  endDate?: string // YYYY-MM-DD; last due date for EMIs
+  autoLog: boolean // log it automatically on the due day
+  archived?: boolean
+}
 export interface Budget { id?: number; categoryId?: number; period: 'month'; limit: number }
 export interface NetWorthSnapshot { date: string; total: number; breakdown: Record<string, number> }
 export interface Setting { key: string; value: unknown }

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Account, type AccountType, type Category } from '../db'
 import { formatPaise, toPaise } from '../money'
 import { setBudget, useBudgets, useCatalog, useSettings, type Theme } from '../hooks'
-import { Card, Icon, PrimaryButton, ScreenHeader, Segmented, Sheet, toast, type IconName } from '../ui'
+import { Card, Icon, IconButton, PrimaryButton, ScreenHeader, Segmented, Sheet, toast, type IconName } from '../ui'
 import { backupFilename, csvFilename, downloadText, exportCsv, exportJson, importJson, paiseToDecimal, parseBackup } from '../backup'
 
 export type Props = Record<string, never>
@@ -393,7 +393,7 @@ export default function Settings(_props: Props) {
 
   return (
     <div className="pb-6">
-      <ScreenHeader title="Settings" />
+      <ScreenHeader title="Settings" right={<IconButton icon="home" label="Back to home" onClick={() => { location.hash = "home" }} />} />
 
       <Card title="Appearance">
         <div className="py-2">

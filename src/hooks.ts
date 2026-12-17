@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, setSetting, type Account, type Category, type Transaction } from './db'
 
 export type Theme = 'dark' | 'light' | 'system'
-export type Tab = 'home' | 'activity' | 'insights' | 'settings'
+export type Tab = 'home' | 'activity' | 'insights' | 'money' | 'settings'
+export type MoneyView = 'networth' | 'people' | 'bills'
 
 export const pad = (n: number) => String(n).padStart(2, '0')
 export const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
