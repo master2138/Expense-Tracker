@@ -4,7 +4,8 @@ import { db, type Account, type AccountType, type Category } from '../db'
 import { formatPaise, toPaise } from '../money'
 import { setBudget, useBudgets, useCatalog, useSettings, type Theme } from '../hooks'
 import { Card, Icon, IconButton, PrimaryButton, ScreenHeader, Segmented, Sheet, toast, type IconName, ask } from '../ui'
-import { backupFilename, csvFilename, downloadText, exportCsv, exportJson, importJson, paiseToDecimal, parseBackup } from '../backup'
+import { InstallPanel } from './Install'
+import { MAX_BACKUP_BYTES, backupFilename, csvFilename, downloadText, exportCsv, exportJson, importJson, paiseToDecimal, parseBackup } from '../backup'
 
 export type Props = Record<string, never>
 
@@ -344,6 +345,7 @@ function BackupCard() {
   const onFile = (f: File | undefined) => run(async () => {
     if (fileRef.current) fileRef.current.value = ''
     if (!f) return
+    if (f.size > MAX_BACKUP_BYTES) throw new Error('This file is too large to be a Ledger backup.')
     const text = await f.text()
     const { entries } = parseBackup(text)
     if (!(await ask(`Restore this backup with ${entries} ${entries === 1 ? 'entry' : 'entries'}?\n\nEverything currently in Ledger will be replaced.`))) return
@@ -402,6 +404,9 @@ export default function Settings(_props: Props) {
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
           className="mt-2 h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none placeholder:text-mut focus:border-acc" />
         <p className="mt-2 text-xs text-mut">Only used for the greeting on Home. It stays on this phone.</p>
+      </Card>
+      <Card title="Install the app">
+        <InstallPanel />
       </Card>
       <Card title="Appearance">
         <div className="py-2">

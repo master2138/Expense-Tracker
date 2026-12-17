@@ -32,9 +32,30 @@ Amounts are stored as integer paise. Everything stays in IndexedDB on the device
 
 `standalone/index.html` is the earlier single-file version, kept for reference. It needs no build step.
 
+## Install it on any device
+
+Open **https://master2138.github.io/Expense-Tracker/** (once GitHub Pages is on), then:
+
+| Device | How |
+| --- | --- |
+| Android (Chrome, Edge) | Tap **Install** on the tip on Home, or in Settings → *Install the app*. Or browser menu ⋮ → *Install app* |
+| iPhone / iPad | In Safari: Share button → *Add to Home Screen* → *Add* |
+| Windows, Linux, ChromeOS (Chrome, Edge) | **Install Ledger** in Settings, or the install icon at the right of the address bar |
+| Mac | Safari: File → *Add to Dock*. Or use Chrome or Edge as above |
+
+Settings → *Install the app* shows the right steps for the browser you're in, a one-tap button where the browser allows it, and a QR code and link for setting it up on another device. After the first visit Ledger works offline. Each device keeps its own entries; move them with Export backup → Restore.
+
 ## Live site
 
-Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`). Turn Pages on once: repo Settings → Pages → Source: **GitHub Actions**.
+
+## Security
+
+- No accounts, servers, analytics or third-party code at runtime. Entries live only in the browser's IndexedDB.
+- Production builds carry a strict Content Security Policy (`script-src 'self'`, no inline scripts, no outside connections).
+- Backups are checked field by field before restore; a damaged or tampered file is refused and nothing is replaced. Unknown fields are dropped. Files over 25 MB are refused.
+- CSV export guards against spreadsheet formula injection.
+- `npm audit` reports 0 vulnerabilities (a patched `glob` is pinned via `overrides`).
 
 ## Next
 
@@ -55,4 +76,6 @@ See the build plan: templates, encrypted backup, and imports. Lent & borrowed, b
 | `src/App.tsx` | App shell, bottom tabs, theme |
 | `src/screens/` | Home, Activity, AddSheet, Insights, MoneyHub (NetWorth, People, Bills), EntrySheet, Settings |
 | `src/charts/` | Hand-written SVG daily bars and donut, insight calculations |
-| `src/backup.ts` | CSV export, JSON backup and restore |
+| `src/backup.ts` | CSV export, JSON backup and restore with strict validation |
+| `src/install.ts` | Install prompt, platform detection, per-browser install steps |
+| `src/screens/Install.tsx` | Install card, Home tip, QR code and share link |

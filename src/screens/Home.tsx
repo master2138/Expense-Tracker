@@ -6,6 +6,7 @@ import { usualDay } from '../logic'
 import { netWorthAt, personBalances } from '../ledger'
 import { budgetLine, greeting, todayLine, weekLine } from '../voice'
 import { ComingUp } from './Bills'
+import { InstallHint } from './Install'
 import { isoOf, monthRange, startOfMonth, useBudgets, useCatalog, useMonthTx, useSettings, type Tab } from '../hooks'
 import { Card, EmptyState, Icon, IconButton, Money, useCountUp, PrimaryButton, ScreenHeader, TxList, sortNewest } from '../ui'
 
@@ -74,7 +75,7 @@ function useHomeData() {
 }
 
 export default function Home({ onAdd, onOpen, goTo }: Props) {
-  const { hide, setHide, name } = useSettings()
+  const { hide, setHide, name, installHintOff, hideInstallHint } = useSettings()
   const { catById, accById } = useCatalog()
   const { total: budget } = useBudgets()
   const [period, setPeriod] = useState<Period>('week')
@@ -109,6 +110,7 @@ export default function Home({ onAdd, onOpen, goTo }: Props) {
       {header}
       <Hero d={d} period={period} setPeriod={setPeriod} budget={budget} hide={hide}
         onSetBudget={() => goTo('settings')} onNetWorth={() => goTo('money', 'networth')} />
+      {!installHintOff && <InstallHint onDismiss={hideInstallHint} />}
       <ComingUp goToBills={() => goTo('money', 'bills')} />
       {d.hasPeople && (d.owedToMe > 0 || d.iOwe > 0) && (
         <button onClick={() => goTo('money', 'people')} className="press mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left">

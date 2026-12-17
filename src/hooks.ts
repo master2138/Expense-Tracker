@@ -37,6 +37,8 @@ export function useSettings() {
       hide: (map.get('hideAmounts') as boolean) ?? false,
       theme: (map.get('theme') as Theme) ?? 'system',
       name: (map.get('name') as string) ?? '',
+      installHintOff: (map.get('installHintOff') as boolean) ?? false,
+      hideInstallHint: () => setSetting('installHintOff', true),
       setName: (v: string) => setSetting('name', v.trim().slice(0, 40)),
       setHide: (v: boolean) => setSetting('hideAmounts', v),
       setTheme: (v: Theme) => setSetting('theme', v),
