@@ -59,7 +59,7 @@ Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/depl
 
 ## Next
 
-See the build plan: templates, encrypted backup, and imports. Lent & borrowed, bills and net worth are done.
+The full plan for every remaining part is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Code map
 
