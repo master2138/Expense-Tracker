@@ -34,7 +34,7 @@ Amounts are stored as integer paise. Everything stays in IndexedDB on the device
 
 ## Install it on any device
 
-Open **https://master2138.github.io/Expense-Tracker/** (once GitHub Pages is on), then:
+Open **https://master2138.github.io/Expense-Tracker/**, then:
 
 | Device | How |
 | --- | --- |
@@ -47,7 +47,7 @@ Settings → *Install the app* shows the right steps for the browser you're in, 
 
 ## Live site
 
-Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`). Turn Pages on once: repo Settings → Pages → Source: **GitHub Actions**.
+Every push to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`). Pages is set to Source: **GitHub Actions**; leave Custom domain empty.
 
 ## Security
 
