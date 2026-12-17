@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Transaction } from '../db'
 import { dayLabel, useCatalog, useSettings } from '../hooks'
-import { Money, PrimaryButton, Sheet, toast, txStyle } from '../ui'
+import { Money, PrimaryButton, Sheet, toast, txStyle, ask } from '../ui'
 
 /** Read-only details for lend / borrow / repay / transfer entries, with delete. */
 export default function EntrySheet({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
@@ -17,7 +17,7 @@ export default function EntrySheet({ tx, onClose }: { tx: Transaction; onClose: 
     ['Note', tx.note],
   ]
   const remove = async () => {
-    if (!tx.id || !confirm('Delete this entry? Balances will be recalculated.')) return
+    if (!tx.id || !(await ask('Delete this entry? Balances will be recalculated.'))) return
     await db.transactions.delete(tx.id)
     toast('Deleted')
     onClose()

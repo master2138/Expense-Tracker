@@ -1,7 +1,7 @@
 import { db, type Person, type Transaction } from '../../db'
 import { formatPaise, todayISO } from '../../money'
 import { haptic, useCatalog, useSettings } from '../../hooks'
-import { Icon, Money, Sheet, TxList, toast } from '../../ui'
+import { Icon, Money, Sheet, TxList, toast, ask } from '../../ui'
 import { addPersonEntry, balanceWords } from './helpers'
 import { Avatar } from './parts'
 import type { RecordMode } from './RecordSheet'
@@ -19,14 +19,14 @@ export default function PersonDetail({ person, balance, entries, onClose, onReco
   const forgive = async () => {
     const acc = accounts.find((a) => !a.archived) ?? accounts[0]
     if (!acc || balance <= 0) return
-    if (!confirm(`Forgive the ${formatPaise(balance, hide)} ${person.name} owes you? Their balance will be settled. No money moves.`)) return
+    if (!(await ask(`Forgive the ${formatPaise(balance, hide)} ${person.name} owes you? Their balance will be settled. No money moves.`))) return
     await addPersonEntry(person, { type: 'repay', direction: 'in', forgiven: true, amount: balance, accountId: acc.id!, date: todayISO() })
     haptic(12)
     toast(`Forgave ${person.name}`)
   }
 
   const remove = async () => {
-    if (entries.length || !confirm(`Remove ${person.name} from your list?`)) return
+    if (entries.length || !(await ask(`Remove ${person.name} from your list?`))) return
     await db.people.delete(id)
     toast('Person removed')
     onClose()

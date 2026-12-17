@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { db, type Bill, type BillKind } from '../../db'
 import { toPaise } from '../../money'
 import { useCatalog } from '../../hooks'
-import { Chip, PrimaryButton, Segmented, Sheet, toast } from '../../ui'
+import { Chip, PrimaryButton, Segmented, Sheet, toast, ask } from '../../ui'
 import { KIND_OPTIONS, billsCategoryId, ordinal, paiseToInput } from './shared'
 
 const inputCls = 'h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx placeholder:text-mut'
@@ -70,11 +70,11 @@ export function BillEditor({ bill, onClose }: { bill?: Bill; onClose: () => void
     const used = await db.transactions.where('billId').equals(bill.id).count()
     if (used > 0) {
       const msg = `${used} payment${used === 1 ? ' is' : 's are'} linked to this bill, so it can't be deleted without breaking your history.`
-      if (!bill.archived && confirm(`${msg}\n\nArchive it instead? It will stop showing as due.`)) await toggleArchive()
+      if (!bill.archived && (await ask(`${msg}\n\nArchive it instead? It will stop showing as due.`))) await toggleArchive()
       else if (bill.archived) alert(msg)
       return
     }
-    if (!confirm(`Delete "${bill.name}"? This can't be undone.`)) return
+    if (!(await ask(`Delete "${bill.name}"? This can't be undone.`))) return
     await db.bills.delete(bill.id)
     toast('Bill deleted')
     onClose()

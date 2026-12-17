@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Account, Category, Transaction } from './db'
 import { formatPaise } from './money'
 import { addMonths, dayLabel, monthLabel, sameMonth } from './hooks'
@@ -87,15 +87,18 @@ export function EmptyState({ emoji, title, body, action }: { emoji: string; titl
   )
 }
 
-/** Pill-style segmented control. */
+/** Pill-style segmented control with a sliding highlight. */
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string
 }) {
+  const idx = Math.max(0, options.findIndex((o) => o.value === value))
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-card2 p-1">
+    <div role="radiogroup" aria-label={label} className="relative flex rounded-xl bg-card2 p-1">
+      <span aria-hidden="true" className="absolute top-1 bottom-1 left-1 rounded-lg bg-acc shadow transition-transform duration-300 ease-[var(--ease-out)]"
+        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map((o) => (
         <button key={o.value} role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${value === o.value ? 'bg-acc text-white shadow' : 'text-mut'}`}>
+          className={`relative z-10 flex-1 rounded-lg py-2 text-sm font-semibold transition-colors duration-200 ${value === o.value ? 'text-white' : 'text-mut'}`}>
           {o.label}
         </button>
       ))}
@@ -200,23 +203,33 @@ export const sortNewest = (a: Transaction, b: Transaction) => b.date.localeCompa
 
 // ---------- Bottom sheet ----------
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const [closing, setClosing] = useState(false)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  // Play the slide-down, then unmount. Reduced motion makes the animation ~instant.
+  const requestClose = useCallback(() => {
+    setClosing((c) => {
+      if (!c) setTimeout(() => onCloseRef.current(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200)
+      return true
+    })
+  }, [])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && requestClose()
     window.addEventListener('keydown', k)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev }
-  }, [onClose])
+  }, [requestClose])
   return (
-    <div className="anim-fade fixed inset-0 z-30 flex items-end bg-black/60" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`${closing ? 'anim-fade-out' : 'anim-fade'} fixed inset-0 z-30 flex items-end bg-black/60`} onClick={(e) => e.target === e.currentTarget && requestClose()}>
       <div role="dialog" aria-modal="true" aria-label={title}
-        className="anim-sheet mx-auto flex max-h-[94dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-line bg-card">
+        className={`${closing ? 'anim-sheet-out' : 'anim-sheet'} mx-auto flex max-h-[94dvh] w-full max-w-md flex-col rounded-t-3xl border-t border-line bg-card`}>
         <div className="flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto h-1 w-10 rounded-full bg-line" aria-hidden="true" />
         </div>
         <div className="flex items-center justify-between px-4 pb-2">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="press grid h-10 w-10 place-items-center rounded-full bg-card2 text-mut"><Icon name="close" size={18} /></button>
+          <button onClick={requestClose} aria-label="Close" className="press grid h-10 w-10 place-items-center rounded-full bg-card2 text-mut"><Icon name="close" size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4">{children}</div>
         {footer && <div className="border-t border-line px-4 pt-3 safe-b">{footer}</div>}
@@ -234,18 +247,94 @@ export function PrimaryButton({ children, onClick, disabled = false, tone = 'acc
 // ---------- Toast ----------
 export const toast = (msg: string) => window.dispatchEvent(new CustomEvent('ledger-toast', { detail: msg }))
 export function Toaster() {
-  const [msg, setMsg] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ text: string; id: number } | null>(null)
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
-    const h = (e: Event) => { setMsg((e as CustomEvent<string>).detail); clearTimeout(t); t = setTimeout(() => setMsg(null), 2200) }
+    const h = (e: Event) => { setMsg({ text: (e as CustomEvent<string>).detail, id: Date.now() }); clearTimeout(t); t = setTimeout(() => setMsg(null), 2200) }
     window.addEventListener('ledger-toast', h)
     return () => { window.removeEventListener('ledger-toast', h); clearTimeout(t) }
   }, [])
   return (
-    <div role="status" aria-live="polite"
-      className={`pointer-events-none fixed left-1/2 z-50 -translate-x-1/2 rounded-xl bg-tx px-4 py-2.5 text-sm font-medium text-bg shadow-lg transition-opacity ${msg ? 'opacity-100' : 'opacity-0'}`}
-      style={{ bottom: 'calc(96px + env(safe-area-inset-bottom))' }}>
-      {msg}
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 z-50" style={{ bottom: 'calc(96px + env(safe-area-inset-bottom))' }}>
+      {msg && (
+        <div key={msg.id} className="absolute left-1/2 flex items-center gap-2 rounded-2xl bg-tx px-4 py-2.5 text-sm font-medium whitespace-nowrap text-bg shadow-lg"
+          style={{ animation: 'toast-in 260ms var(--ease-spring) both', transform: 'translateX(-50%)' }}>
+          <span className="anim-pop grid h-5 w-5 place-items-center rounded-full bg-grn text-white" aria-hidden="true"><Icon name="check" size={13} /></span>
+          {msg.text}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Animates a number from its previous value to the new one (ease-out, ~600ms). Instant under reduced motion. */
+export function useCountUp(target: number, ms = 600): number {
+  const [shown, setShown] = useState(0) // start from zero so the first appearance counts up
+  const from = useRef(0)
+  useEffect(() => {
+    const start = from.current
+    if (start === target || matchMedia('(prefers-reduced-motion: reduce)').matches) { from.current = target; setShown(target); return }
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms)
+      const v = Math.round(start + (target - start) * (1 - Math.pow(1 - k, 3)))
+      from.current = v
+      setShown(v)
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target, ms])
+  return shown
+}
+
+/** <Money> that counts up when it first appears and whenever the value changes. Rounds to whole rupees while moving. */
+export function CountUpMoney({ paise, hide, sign, className = '' }: { paise: number; hide: boolean; sign?: '+' | '−'; className?: string }) {
+  const v = useCountUp(paise)
+  const moving = v !== paise
+  const s = sign && !hide ? sign : ''
+  return <span className={className} aria-label={s + formatPaise(paise, hide)}><span aria-hidden="true">{s}{formatPaise(moving ? Math.round(v / 100) * 100 : v, hide)}</span></span>
+}
+
+// ---------- In-app confirm (replaces window.confirm, which some hosts block) ----------
+type AskReq = { text: string; resolve: (ok: boolean) => void }
+/** Ask a yes/no question in a sheet. "Title\n\nDetails" splits into a title and a body. Resolves true on confirm. */
+export const ask = (text: string) => new Promise<boolean>((resolve) => window.dispatchEvent(new CustomEvent<AskReq>('ledger-ask', { detail: { text, resolve } })))
+
+function verbFor(title: string): { yes: string; danger: boolean } {
+  const w = title.trim().split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '').toLowerCase()
+  const map: Record<string, [string, boolean]> = {
+    delete: ['Delete', true], remove: ['Remove', true], erase: ['Erase everything', true], this: ['Erase everything', true],
+    forgive: ['Forgive', false], restore: ['Restore', true], archive: ['Archive', false],
+  }
+  const [yes, danger] = map[w] ?? ['Yes', false]
+  return { yes, danger }
+}
+
+export function Asker() {
+  const [req, setReq] = useState<AskReq | null>(null)
+  useEffect(() => {
+    const h = (e: Event) => setReq((e as CustomEvent<AskReq>).detail)
+    window.addEventListener('ledger-ask', h)
+    return () => window.removeEventListener('ledger-ask', h)
+  }, [])
+  if (!req) return null
+  const [title, ...rest] = req.text.split(/\n\n/)
+  const { yes, danger } = verbFor(title)
+  const done = (ok: boolean) => { req.resolve(ok); setReq(null) }
+  return (
+    <div className="anim-fade fixed inset-0 z-[60] grid place-items-end bg-black/60 p-3 sm:place-items-center" onClick={(e) => e.target === e.currentTarget && done(false)}
+      onKeyDown={(e) => e.key === 'Escape' && done(false)}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby="ask-b"
+        className="anim-pop mx-auto w-full max-w-sm rounded-3xl border border-line bg-card p-5 shadow-xl" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+        <p id="ask-t" className="text-lg font-bold">{title}</p>
+        {rest.length > 0 && <p id="ask-b" className="mt-1.5 text-sm whitespace-pre-line text-mut">{rest.join('\n\n')}</p>}
+        <div className="mt-5 flex gap-2">
+          <button autoFocus onClick={() => done(false)} className="press flex-1 rounded-2xl border border-line bg-card2 py-3 font-semibold">{danger ? 'Keep it' : 'Not now'}</button>
+          <button onClick={() => done(true)} className={`press flex-1 rounded-2xl py-3 font-semibold ${danger ? 'bg-red text-white' : 'bg-acc text-white'}`}>{yes}</button>
+        </div>
+      </div>
     </div>
   )
 }

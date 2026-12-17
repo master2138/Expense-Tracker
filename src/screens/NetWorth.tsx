@@ -4,7 +4,7 @@ import { db, type Account, type Transaction } from '../db'
 import { todayISO } from '../money'
 import { accountBalances, netWorthAt, netWorthSeries, personBalances } from '../ledger'
 import { isoOf, useCatalog, useSettings } from '../hooks'
-import { Card, Icon, Money, PrimaryButton, Segmented } from '../ui'
+import { Card, Icon, Money, PrimaryButton, Segmented, CountUpMoney } from '../ui'
 import NetWorthLine from '../charts/NetWorthLine'
 import AccountSheet from './networth/AccountSheet'
 import MoveSheet from './networth/MoveSheet'
@@ -80,7 +80,7 @@ export default function NetWorth({ onOpen }: Props) {
       ) : (
         <Card>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-mut">Net worth</h2>
-          <Money paise={Math.abs(worth.total)} hide={hide} sign={worth.total < 0 ? '−' : undefined}
+          <CountUpMoney paise={Math.abs(worth.total)} hide={hide} sign={worth.total < 0 ? '−' : undefined}
             className={`mt-1 block text-[34px] leading-tight font-bold tracking-tight tabular-nums ${worth.total < 0 && !hide ? 'text-red' : ''}`} />
           <p className="mt-0.5 text-sm">
             {change === 0 ? (
@@ -141,7 +141,7 @@ export default function NetWorth({ onOpen }: Props) {
 
       <div className="mx-4 mt-5">
         <PrimaryButton onClick={() => setMoving(true)} disabled={activeAccounts.length < 2}>Move money between accounts</PrimaryButton>
-        <button onClick={() => { location.hash = 'settings' }}
+        <button onClick={() => { location.hash = 'preferences' }}
           className="mx-auto mt-2 flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-acc">
           <Icon name="plus" size={18} /> Add account
         </button>

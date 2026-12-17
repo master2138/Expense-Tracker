@@ -75,7 +75,7 @@ export default function DailyBars({ values, month, todayIdx, usual, hide }: Prop
           return (
             <g key={i}>
               <rect x={x} y={TOP + H - h} width={BAR} height={h} rx={Math.min(2.5, h / 2)}
-                className={`${fill} transition-[fill] duration-150 motion-reduce:transition-none`} />
+                style={{ animationDelay: `${i * 12}ms` }} className={`${fill} bar-grow transition-[fill] duration-150 motion-reduce:transition-none`} />
               {v > max && <line x1={x - 1} x2={x + BAR + 1} y1={TOP + 5} y2={TOP + 3} className="stroke-card" strokeWidth={1.6} />}
               {isToday && <circle cx={x + BAR / 2} cy={TOP + H + 4} r={1.6} className="fill-tx" />}
               <rect ref={(el) => { refs.current[i] = el }} x={i * SLOT} y={0} width={SLOT} height={TOP + H + 6}

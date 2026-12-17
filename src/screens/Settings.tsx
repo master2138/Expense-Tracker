@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Account, type AccountType, type Category } from '../db'
 import { formatPaise, toPaise } from '../money'
 import { setBudget, useBudgets, useCatalog, useSettings, type Theme } from '../hooks'
-import { Card, Icon, IconButton, PrimaryButton, ScreenHeader, Segmented, Sheet, toast, type IconName } from '../ui'
+import { Card, Icon, IconButton, PrimaryButton, ScreenHeader, Segmented, Sheet, toast, type IconName, ask } from '../ui'
 import { backupFilename, csvFilename, downloadText, exportCsv, exportJson, importJson, paiseToDecimal, parseBackup } from '../backup'
 
 export type Props = Record<string, never>
@@ -150,7 +150,7 @@ function CategoryEditor({ cat, onDone }: { cat: Category | null; onDone: () => v
   }
   const remove = async () => {
     if (cat?.id == null || uses > 0) return
-    if (!confirm(`Delete “${cat.name}”?`)) return
+    if (!(await ask(`Delete “${cat.name}”?`))) return
     await db.transaction('rw', db.categories, db.budgets, async () => {
       await db.categories.delete(cat.id!)
       await db.budgets.where('categoryId').equals(cat.id!).delete()
@@ -346,13 +346,13 @@ function BackupCard() {
     if (!f) return
     const text = await f.text()
     const { entries } = parseBackup(text)
-    if (!confirm(`Restore this backup with ${entries} ${entries === 1 ? 'entry' : 'entries'}?\n\nEverything currently in Ledger will be replaced.`)) return
+    if (!(await ask(`Restore this backup with ${entries} ${entries === 1 ? 'entry' : 'entries'}?\n\nEverything currently in Ledger will be replaced.`))) return
     const n = await importJson(text)
     toast(`Restored ${n} ${n === 1 ? 'entry' : 'entries'}`)
   })
-  const onErase = () => {
-    if (!confirm('Erase all data on this phone? Entries, categories, accounts and settings will be removed.')) return
-    if (!confirm('This cannot be undone. Have you exported a backup? Tap OK to erase everything.')) return
+  const onErase = async () => {
+    if (!(await ask('Erase all data on this phone?\n\nEntries, categories, accounts and settings will be removed.'))) return
+    if (!(await ask('Erase everything for good?\n\nThis cannot be undone. Export a backup first if you might want it back.'))) return
     run(async () => { await db.delete(); location.reload() })
   }
 

@@ -4,7 +4,7 @@ import { db, type Category, type Transaction } from '../db'
 import { formatPaise } from '../money'
 import { usualDay } from '../logic'
 import { addMonths, monthRange, sameMonth, startOfMonth, useBudgets, useCatalog, useMonthTx, useSettings, useSwipe } from '../hooks'
-import { Card, EmptyState, Money, MonthSwitcher, ScreenHeader } from '../ui'
+import { Card, EmptyState, Money, MonthSwitcher, ScreenHeader, CountUpMoney } from '../ui'
 import DailyBars from '../charts/DailyBars'
 import Donut, { type Slice } from '../charts/Donut'
 import { buildHighlights, compareSpend, monthStats, UNCATEGORISED, type Comparison, type Highlight, type MonthStats } from '../charts/insightsData'
@@ -89,7 +89,7 @@ function SummaryCard({ stats, comparison, isCurrent, hide }: { stats: MonthStats
   return (
     <Card>
       <p className="text-sm text-mut">Spent</p>
-      <Money paise={stats.spent} hide={hide} className="block text-[32px] leading-tight font-bold tracking-tight" />
+      <CountUpMoney paise={stats.spent} hide={hide} className="block text-[32px] leading-tight font-bold tracking-tight" />
       <p className="mt-1 text-sm">
         <span className={`font-semibold ${tone}`}>{comparison.text}</span>
         {comparison.kind !== 'none' && <span className="text-mut">{isCurrent ? ' at this point' : ' overall'}</span>}

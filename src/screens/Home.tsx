@@ -7,7 +7,7 @@ import { netWorthAt, personBalances } from '../ledger'
 import { budgetLine, greeting, todayLine, weekLine } from '../voice'
 import { ComingUp } from './Bills'
 import { isoOf, monthRange, startOfMonth, useBudgets, useCatalog, useMonthTx, useSettings, type Tab } from '../hooks'
-import { Card, EmptyState, Icon, IconButton, Money, PrimaryButton, ScreenHeader, TxList, sortNewest } from '../ui'
+import { Card, EmptyState, Icon, IconButton, Money, useCountUp, PrimaryButton, ScreenHeader, TxList, sortNewest } from '../ui'
 
 export type Props = { onAdd: () => void; onOpen: (t: Transaction) => void; goTo: (t: Tab, sub?: string) => void }
 
@@ -178,8 +178,10 @@ function Hero({ d, period, setPeriod, budget, hide, onSetBudget, onNetWorth }: {
 
 /** Large amount with a smaller ₹, like a price tag. */
 function BigAmount({ paise, hide }: { paise: number; hide: boolean }) {
+  const v = useCountUp(paise)
   const text = formatPaise(paise, hide)
-  const [sym, ...rest] = text
+  const shown = formatPaise(v === paise ? v : Math.round(v / 100) * 100, hide)
+  const [sym, ...rest] = shown
   return (
     <p className="mt-2 flex items-start font-bold tracking-tight" aria-label={text}>
       <span className="mt-1.5 mr-0.5 text-2xl text-mut" aria-hidden="true">{sym}</span>
@@ -228,9 +230,8 @@ function WeekBars({ week, totals, today, usual, hide }: { week: string[]; totals
               <button key={iso} onClick={() => setSel(i === sel ? null : i)} onFocus={() => setSel(i)} onMouseEnter={() => setSel(i)}
                 aria-label={`${dayName(iso)}${isToday ? ' (today)' : ''}: ${future ? 'not yet' : hide ? 'amount hidden' : formatPaise(v)}`}
                 className="flex h-full items-end justify-center">
-                <span aria-hidden="true"
-                  className={`w-full max-w-9 rounded-lg transition-[height] duration-300 motion-reduce:transition-none ${isToday ? 'bg-acc' : v > 0 ? 'bg-tx/25' : 'bg-line'} ${sel === i ? 'ring-2 ring-acc/50' : ''} ${future ? 'opacity-40' : ''}`}
-                  style={{ height: v > 0 ? `${Math.max(6, (v / max) * 100)}%` : '4px' }} />
+                <span aria-hidden="true" style={{ animationDelay: `${i * 35}ms`, height: v > 0 ? `${Math.max(6, (v / max) * 100)}%` : '4px' }}
+                  className={`bar-grow w-full max-w-9 rounded-lg transition-[height] duration-300 motion-reduce:transition-none ${isToday ? 'bg-acc' : v > 0 ? 'bg-tx/25' : 'bg-line'} ${sel === i ? 'ring-2 ring-acc/50' : ''} ${future ? 'opacity-40' : ''}`} />
               </button>
             )
           })}

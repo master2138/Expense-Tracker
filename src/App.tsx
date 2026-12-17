@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { requestPersistence, type Transaction } from './db'
 import { haptic, useSettings, type Tab } from './hooks'
-import { Icon, Toaster, type IconName } from './ui'
+import { Asker, Icon, Toaster, type IconName } from './ui'
 import Home from './screens/Home'
 import Activity from './screens/Activity'
 import Insights from './screens/Insights'
@@ -19,12 +19,21 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ]
 const ALL_TABS: Tab[] = ['home', 'activity', 'insights', 'money', 'settings']
 const tabFromHash = (): Tab => {
-  const h = location.hash.slice(1).split('/')[0] as Tab
+  const raw = location.hash.slice(1).split('/')[0]
+  const h = (raw === 'preferences' ? 'settings' : raw) as Tab // #settings is reserved by some hosts
   return ALL_TABS.includes(h) ? h : 'home'
 }
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash)
+  // Slide direction for tab changes: from the right when moving to a later tab, from the left otherwise.
+  const ORDER: Tab[] = ['home', 'activity', 'insights', 'money', 'settings']
+  const [dir, setDir] = useState<'left' | 'right' | null>(null)
+  const prevTab = useRef(tab)
+  if (prevTab.current !== tab) {
+    setDir(ORDER.indexOf(tab) >= ORDER.indexOf(prevTab.current) ? 'right' : 'left')
+    prevTab.current = tab
+  }
   const [editing, setEditing] = useState<Transaction | null | undefined>(undefined) // undefined = closed, null = new
   const { theme } = useSettings()
 
@@ -34,7 +43,7 @@ export default function App() {
     // Home-screen shortcut "Add expense" opens /?add=1
     if (new URLSearchParams(location.search).get('add') === '1') {
       setEditing(null)
-      history.replaceState(null, '', '/' + location.hash)
+      history.replaceState(null, '', location.pathname + location.hash)
     }
     const onHash = () => setTab(tabFromHash())
     window.addEventListener('hashchange', onHash)
@@ -46,7 +55,13 @@ export default function App() {
     const mq = matchMedia('(prefers-color-scheme: light)')
     const apply = () => {
       const light = theme === 'light' || (theme === 'system' && mq.matches)
-      document.documentElement.classList.toggle('light', light)
+      const root = document.documentElement
+      if (root.classList.contains('light') !== light && root.dataset.themed) {
+        root.classList.add('theme-fade')
+        setTimeout(() => root.classList.remove('theme-fade'), 400)
+      }
+      root.dataset.themed = '1'
+      root.classList.toggle('light', light)
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f4f5f8' : '#0e0f13')
     }
     apply()
@@ -56,7 +71,7 @@ export default function App() {
 
   const goTo = (t: Tab, sub?: string) => {
     if (t === tab && !sub) { window.scrollTo({ top: 0, behavior: 'smooth' }); return }
-    history.replaceState(null, '', '#' + t + (sub ? '/' + sub : ''))
+    history.replaceState(null, '', '#' + (t === 'settings' ? 'preferences' : t) + (sub ? '/' + sub : ''))
     setTab(t)
     window.scrollTo({ top: 0 })
   }
@@ -69,7 +84,7 @@ export default function App() {
 
   return (
     <div className="mx-auto min-h-screen max-w-md safe-t" style={{ paddingBottom: 'calc(96px + env(safe-area-inset-bottom))' }}>
-      <main>
+      <main key={tab} className={`stagger-screen ${dir === 'right' ? 'tab-in-right' : dir === 'left' ? 'tab-in-left' : ''}`}>
         {tab === 'home' && <Home onAdd={onAdd} onOpen={onOpen} goTo={goTo} />}
         {tab === 'activity' && <Activity onOpen={onOpen} />}
         {tab === 'insights' && <Insights />}
@@ -94,6 +109,7 @@ export default function App() {
       {editing !== undefined && <AddSheet tx={editing} onClose={closeEditor} />}
       {viewing && <EntrySheet tx={viewing} onClose={closeViewer} />}
       <Toaster />
+      <Asker />
     </div>
   )
 }

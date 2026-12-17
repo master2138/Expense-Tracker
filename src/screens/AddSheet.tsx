@@ -5,7 +5,7 @@ import { toPaise, todayISO } from '../money'
 import { guessCategory, rememberPayee } from '../logic'
 import { entrySummary } from '../voice'
 import { dayLabel, haptic, isoOf, useCatalog } from '../hooks'
-import { Chip, Icon, Segmented, Sheet, toast } from '../ui'
+import { Chip, Icon, Segmented, Sheet, toast, ask } from '../ui'
 
 type Kind = 'expense' | 'income'
 
@@ -157,7 +157,7 @@ export default function AddSheet({ tx, onClose }: { tx: Transaction | null; onCl
   }
 
   const remove = async () => {
-    if (!tx?.id || !confirm('Delete this entry?')) return
+    if (!tx?.id || !(await ask('Delete this entry?'))) return
     await db.transactions.delete(tx.id)
     haptic(15)
     toast('Deleted')

@@ -21,11 +21,12 @@ To install it on a phone, deploy `dist/` to any static host that serves over HTT
 
 | Tab | What it does |
 | --- | --- |
-| Home | This month's spend, "a usual day", today, budget left and safe-to-spend per day, this week's bars, top categories, recent entries |
+| Home | A greeting, this week or month with bars against "a usual day", a plain-language line on today, income, net worth, bills coming up, who owes whom, top categories and the latest entries |
 | Activity | Search (shop, note, category, account or amount), type/category/account filters, month swipe, day-grouped list |
 | + (Add) | Keypad-first sheet: amount, payee suggestions, auto-category, account, Today/Yesterday/pick date, note and one-off under "More". Physical keyboard works too |
 | Insights | Month summary vs last month, day-by-day bars with the usual-day line, category donut with budgets, plain-language highlights |
-| Settings | Dark/light/system theme, hide amounts, monthly and per-category budgets, edit categories and accounts, CSV export, JSON backup and restore, erase |
+| Money | Three views: **Net worth** (accounts, set balance, move money, a line chart over time), **People** (lent and borrowed, part repayments, forgive), **Bills** (bills, EMIs, cards and subscriptions with due days, mark paid, optional auto-log on the due day) |
+| Settings (gear on Home) | Your name, dark/light/system theme, hide amounts, monthly and per-category budgets, edit categories and accounts, CSV export, JSON backup and restore, erase |
 
 Amounts are stored as integer paise. Everything stays in IndexedDB on the device; nothing is uploaded.
 
@@ -33,7 +34,7 @@ Amounts are stored as integer paise. Everything stays in IndexedDB on the device
 
 ## Next
 
-See the build plan: templates, lent & borrowed, bills, net worth, encrypted backup, and imports.
+See the build plan: templates, encrypted backup, and imports. Lent & borrowed, bills and net worth are done.
 
 ## Code map
 
@@ -42,9 +43,12 @@ See the build plan: templates, lent & borrowed, bills, net worth, encrypted back
 | `src/db.ts` | Dexie schema (every table from the plan), default seed data, persistence request |
 | `src/money.ts` | Converts between paise and rupees, and formats amounts |
 | `src/logic.ts` | Auto-category rules and the "usual day" calculation |
+| `src/ledger.ts` | Pure, tested maths: account and person balances, net worth over time, bill due dates |
+| `src/autolog.ts` | Logs auto-log bills once on their due day |
+| `src/voice.ts` | The plain-language sentences (greeting, today, week, budget) |
 | `src/hooks.ts` | Shared data hooks (settings, catalog, month entries, budgets), date helpers, swipe |
 | `src/ui.tsx` | Shared components: icons, cards, chips, sheet, transaction list, toast |
 | `src/App.tsx` | App shell, bottom tabs, theme |
-| `src/screens/` | Home, Activity, AddSheet, Insights, Settings |
+| `src/screens/` | Home, Activity, AddSheet, Insights, MoneyHub (NetWorth, People, Bills), EntrySheet, Settings |
 | `src/charts/` | Hand-written SVG daily bars and donut, insight calculations |
 | `src/backup.ts` | CSV export, JSON backup and restore |
