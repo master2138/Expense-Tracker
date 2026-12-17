@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Theme tokens. Dark is the default; html.light swaps the values. */
+@theme {
+  --color-bg: #0e0f13;
+  --color-card: #181a20;
+  --color-card2: #20232b;
+  --color-line: #2a2d36;
+  --color-tx: #f2f3f5;
+  --color-mut: #8f94a0;
+  --color-acc: #7c6cff;
+  --color-acc-soft: #2b2560;
+  --color-grn: #3ecf8e;
+  --color-red: #ff6b6b;
+  --color-amb: #ffb547;
+}
+
+html.light {
+  --color-bg: #f4f5f8;
+  --color-card: #ffffff;
+  --color-card2: #eef0f4;
+  --color-line: #e1e4ea;
+  --color-tx: #15161b;
+  --color-mut: #646a78;
+  --color-acc: #5b4bff;
+  --color-acc-soft: #e9e6ff;
+  --color-grn: #12945c;
+  --color-red: #d93838;
+  --color-amb: #b86e00;
+}
+
+html { color-scheme: dark; }
+html.light { color-scheme: light; }
+html, body, #root { background: var(--color-bg); color: var(--color-tx); min-height: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior-y: none;
+}
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid var(--color-acc); outline-offset: 2px;
+}
+.safe-b { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.safe-t { padding-top: env(safe-area-inset-top); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.anim-sheet { animation: sheet-up .28s cubic-bezier(.2,.8,.2,1); }
+.anim-fade { animation: fade-in .2s ease-out; }
+.press { transition: transform .08s ease; }
+.press:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet, .anim-fade { animation: none; }
+  .press:active { transform: none; }
+}
