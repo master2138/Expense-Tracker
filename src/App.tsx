@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { requestPersistence, type Transaction } from './db'
 import { haptic, useSettings, type Tab } from './hooks'
 import { Icon, Toaster, type IconName } from './ui'
@@ -57,6 +57,7 @@ export default function App() {
   }
   const onAdd = () => { haptic(); setEditing(null) }
   const onOpen = (t: Transaction) => setEditing(t)
+  const closeEditor = useCallback(() => setEditing(undefined), [])
 
   return (
     <div className="mx-auto min-h-screen max-w-md safe-t" style={{ paddingBottom: 'calc(96px + env(safe-area-inset-bottom))' }}>
@@ -81,7 +82,7 @@ export default function App() {
         </div>
       </nav>
 
-      {editing !== undefined && <AddSheet tx={editing} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && <AddSheet tx={editing} onClose={closeEditor} />}
       <Toaster />
     </div>
   )

@@ -6,11 +6,14 @@ export function toPaise(input: string): number | null {
   return Number(r) * 100 + Number(p.padEnd(2, '0'))
 }
 
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
+/** ₹1,250 for whole rupees, ₹1,064.50 when there are paise. */
 export function formatPaise(paise: number, hide = false): string {
   if (hide) return '₹ ••••'
-  return inr.format(paise / 100)
+  const p = Math.round(paise)
+  return (p % 100 === 0 ? inrWhole : inrPaise).format(p / 100)
 }
 
 export const todayISO = () => {

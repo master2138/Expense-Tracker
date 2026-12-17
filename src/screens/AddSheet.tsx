@@ -1,135 +1,347 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, getSetting, setSetting, type Transaction } from '../db'
+import { db, getSetting, setSetting, type Category, type Transaction } from '../db'
 import { toPaise, todayISO } from '../money'
 import { guessCategory, rememberPayee } from '../logic'
+import { dayLabel, haptic, isoOf, useCatalog } from '../hooks'
+import { Chip, Icon, Segmented, Sheet, toast } from '../ui'
 
-interface Props { tx: Transaction | null; onClose: () => void }
+type Kind = 'expense' | 'income'
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'] as const
+type Key = (typeof KEYS)[number]
 
-export default function AddSheet({ tx, onClose }: Props) {
-  const categories = useLiveQuery(() => db.categories.toArray(), [], [])
-  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.archived).sortBy('order'), [], [])
+/** Integer paise -> editable rupee string without trailing zeros ("120", "120.5", "120.05"). */
+const paiseToInput = (p: number) => {
+  const r = Math.floor(p / 100), d = p % 100
+  if (!d) return String(r)
+  return `${r}.${String(d).padStart(2, '0').replace(/0$/, '')}`
+}
 
-  const [type, setType] = useState<'expense' | 'income'>(tx?.type === 'income' ? 'income' : 'expense')
-  const [amount, setAmount] = useState(tx ? String(tx.amount / 100) : '')
+/** "120000.5" -> "1,20,000.5" while keeping a typed trailing dot or decimals. */
+const groupIN = (a: string) => {
+  if (!a) return '0'
+  const [r, d] = a.split('.')
+  const whole = Number(r || '0').toLocaleString('en-IN')
+  return d === undefined ? whole : `${whole}.${d}`
+}
+
+const nextAmount = (a: string, k: Key | 'clear'): string => {
+  if (k === 'clear') return ''
+  if (k === 'back') return a.slice(0, -1)
+  if (k === '.') return a.includes('.') ? a : (a || '0') + '.'
+  const next = a === '0' ? k : a + k
+  return /^\d{0,9}(\.\d{0,2})?$/.test(next) ? next : a
+}
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
+const isTextTarget = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+
+function yesterdayISO() {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  return isoOf(d)
+}
+
+export default function AddSheet({ tx, onClose }: { tx: Transaction | null; onClose: () => void }) {
+  const { categories, accounts } = useCatalog()
+  const editing = !!tx?.id
+
+  const [type, setType] = useState<Kind>(tx?.type === 'income' ? 'income' : 'expense')
+  const [amount, setAmount] = useState(tx ? paiseToInput(tx.amount) : '')
   const [payee, setPayee] = useState(tx?.payee ?? '')
   const [note, setNote] = useState(tx?.note ?? '')
   const [date, setDate] = useState(tx?.date ?? todayISO())
   const [categoryId, setCategoryId] = useState<number | undefined>(tx?.categoryId)
-  const [accountId, setAccountId] = useState<number | undefined>(tx?.accountId)
+  const [pickedAccountId, setAccountId] = useState<number | undefined>(tx?.accountId)
   const [oneOff, setOneOff] = useState(tx?.isOneOff ?? false)
   const [error, setError] = useState('')
+  const [more, setMore] = useState(!!(tx?.note || tx?.isOneOff))
+  const [payeeFocus, setPayeeFocus] = useState(false)
+  const [saving, setSaving] = useState(false)
   const userPickedCat = useRef(!!tx)
+  const lastExpenseCat = useRef<number | undefined>(undefined)
+  const payeeRef = useRef<HTMLInputElement>(null)
 
-  // Pre-fill last-used category and account for new entries
+  const today = todayISO()
+  const yesterday = yesterdayISO()
+  const [picking, setPicking] = useState(date !== today && date !== yesterday)
+
+  const visibleCats = useMemo(() => categories.filter((c) => c.kind === type), [categories, type])
+  const catById = useMemo(() => new Map(categories.map((c) => [c.id!, c])), [categories])
+  const liveAccounts = accounts.filter((a) => !a.archived || a.id === tx?.accountId)
+  // Fall back to the first open account if none (or an unknown one) is chosen.
+  const accountId = liveAccounts.some((a) => a.id === pickedAccountId) ? pickedAccountId : liveAccounts[0]?.id
+
+  // Last-used category and account for new entries.
   useEffect(() => {
     if (tx) return
-    getSetting<number | undefined>('lastAccountId', undefined).then((v) => v && setAccountId(v))
-    getSetting<number | undefined>('lastCategoryId', undefined).then((v) => v && !userPickedCat.current && setCategoryId(v))
-  }, [tx])
-  useEffect(() => { if (accountId == null && accounts.length) setAccountId(accounts[0].id) }, [accounts, accountId])
-
-  // Auto-guess category from payee as the user types
-  useEffect(() => {
-    if (userPickedCat.current || !payee) return
-    const t = setTimeout(() => guessCategory(payee, categories).then((id) => id && setCategoryId(id)), 250)
-    return () => clearTimeout(t)
-  }, [payee, categories])
-
-  const visibleCats = categories.filter((c) => c.kind === type)
-  useEffect(() => {
-    if (categoryId && !visibleCats.some((c) => c.id === categoryId)) setCategoryId(visibleCats[0]?.id)
-  }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const press = (k: string) => {
-    setError('')
-    setAmount((a) => {
-      if (k === '⌫') return a.slice(0, -1)
-      if (k === '.' && a.includes('.')) return a
-      const next = a === '0' && k !== '.' ? k : a + k
-      return /^\d{0,9}(\.\d{0,2})?$/.test(next) ? next : a
+    getSetting<number | undefined>('lastAccountId', undefined).then((v) => { if (v) setAccountId((cur) => cur ?? v) })
+    getSetting<number | undefined>('lastCategoryId', undefined).then((v) => {
+      lastExpenseCat.current = v
+      if (v && !userPickedCat.current) setCategoryId((cur) => cur ?? v)
     })
+  }, [tx])
+
+  // Auto-guess the category from the payee unless the user picked one.
+  useEffect(() => {
+    if (userPickedCat.current || !payee.trim()) return
+    const t = setTimeout(() => {
+      guessCategory(payee, categories).then((id) => {
+        if (id && !userPickedCat.current && catById.get(id)?.kind === type) setCategoryId(id)
+      })
+    }, 250)
+    return () => clearTimeout(t)
+  }, [payee, categories, catById, type])
+
+  // Payee suggestions: prefix match, most recent first.
+  const q = payee.trim().toLowerCase()
+  const payeeRows = useLiveQuery(
+    () => db.payees.orderBy('lastUsed').reverse().filter((p) => p.name.startsWith(q) && p.name !== q).limit(12).toArray(),
+    [q], [],
+  )
+  const suggestions = payeeRows.filter((p) => catById.get(p.categoryId)?.kind === type).slice(0, 4)
+
+  const changeType = (t: Kind) => {
+    setType(t)
+    setError('')
+    if (t === 'income') setOneOff(false)
+    const inKind = (c?: Category) => c && c.kind === t
+    if (!inKind(catById.get(categoryId ?? -1))) {
+      const fallback = t === 'expense' && inKind(catById.get(lastExpenseCat.current ?? -1)) ? lastExpenseCat.current : undefined
+      setCategoryId(fallback ?? categories.find((c) => c.kind === t)?.id)
+      userPickedCat.current = false
+    }
+  }
+
+  const press = (k: Key | 'clear') => {
+    haptic()
+    setError('')
+    setAmount((a) => nextAmount(a, k))
+  }
+
+  const pickSuggestion = (name: string, catId: number) => {
+    haptic()
+    setPayee(titleCase(name))
+    setCategoryId(catId)
+    userPickedCat.current = true
+    payeeRef.current?.blur()
   }
 
   const save = async () => {
+    if (saving) return
     const paise = toPaise(amount.endsWith('.') ? amount.slice(0, -1) : amount)
-    if (!paise) return setError('Enter an amount above zero')
-    if (!accountId) return setError('Pick an account')
-    const now = Date.now()
-    const record: Transaction = {
-      type, amount: paise, accountId, categoryId, payee: payee.trim() || undefined, note: note.trim() || undefined,
-      date, source: tx?.source ?? 'manual', isOneOff: oneOff, createdAt: tx?.createdAt ?? now, updatedAt: now,
+    if (!paise) { setError('Enter an amount above zero'); haptic(30); return }
+    if (!accountId) { setError('Pick an account'); haptic(30); return }
+    setSaving(true)
+    try {
+      const now = Date.now()
+      const record: Transaction = {
+        type, amount: paise, accountId, categoryId, payee: payee.trim() || undefined, note: note.trim() || undefined,
+        date, source: tx?.source ?? 'manual', isOneOff: type === 'expense' && oneOff, createdAt: tx?.createdAt ?? now, updatedAt: now,
+      }
+      if (tx?.id) await db.transactions.update(tx.id, record)
+      else await db.transactions.add(record)
+      if (categoryId && payee.trim()) await rememberPayee(payee, categoryId)
+      await setSetting('lastAccountId', accountId)
+      if (type === 'expense' && categoryId) await setSetting('lastCategoryId', categoryId)
+      haptic(15)
+      toast(editing ? 'Updated' : 'Saved')
+      onClose()
+    } catch {
+      setError('Could not save. Please try again.')
+      setSaving(false)
     }
-    if (tx?.id) await db.transactions.update(tx.id, record)
-    else await db.transactions.add(record)
-    if (categoryId && payee) await rememberPayee(payee, categoryId)
-    await setSetting('lastAccountId', accountId)
-    if (type === 'expense' && categoryId) await setSetting('lastCategoryId', categoryId)
-    onClose()
   }
 
   const remove = async () => {
-    if (tx?.id && confirm('Delete this entry?')) { await db.transactions.delete(tx.id); onClose() }
+    if (!tx?.id || !confirm('Delete this entry?')) return
+    await db.transactions.delete(tx.id)
+    haptic(15)
+    toast('Deleted')
+    onClose()
   }
 
-  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-acc bg-[#2b2560]' : 'border-line bg-card2'}`
+  // Physical keyboard: digits, '.', Backspace, Enter (not while typing in a field).
+  const saveRef = useRef(save)
+  useEffect(() => { saveRef.current = save })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTextTarget(e.target)) return
+      if (/^[0-9]$/.test(e.key) || e.key === '.') { e.preventDefault(); setError(''); setAmount((a) => nextAmount(a, e.key as Key)) }
+      else if (e.key === 'Backspace') { e.preventDefault(); setAmount((a) => nextAmount(a, 'back')) }
+      else if (e.key === 'Enter') { e.preventDefault(); void saveRef.current() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Keep the selected category visible in its scrolling row.
+  const catRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = catRow.current
+    const el = row?.querySelector<HTMLElement>(`[data-cat="${categoryId}"]`)
+    if (!row || !el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2, behavior: reduce ? 'auto' : 'smooth' })
+  }, [categoryId, visibleCats])
+
+  const title = `${editing ? 'Edit' : 'Add'} ${type}`
+  const customDate = date !== today && date !== yesterday
+
+  const footer = (
+    <div>
+      <Keypad onKey={press} />
+      <div className="mt-2 flex gap-2">
+        {editing && (
+          <button onClick={remove} aria-label="Delete entry"
+            className="press grid h-12 w-12 flex-none place-items-center rounded-2xl border border-red text-red">
+            <Icon name="trash" size={20} />
+          </button>
+        )}
+        <button onClick={save} disabled={saving}
+          className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-acc font-semibold text-white disabled:opacity-50">
+          <Icon name="check" size={20} /> {editing ? 'Save changes' : 'Save'}
+        </button>
+      </div>
+    </div>
+  )
 
   return (
-    <div className="fixed inset-0 z-10 flex items-end bg-black/60" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="mx-auto max-h-[94vh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-card px-4 pt-4 safe-b">
-        <div className="flex rounded-xl bg-card2 p-1">
-          {(['expense', 'income'] as const).map((t) => (
-            <button key={t} onClick={() => setType(t)}
-              className={`flex-1 rounded-lg py-2 text-sm font-semibold capitalize ${type === t ? 'bg-acc text-white' : 'text-mut'}`}>{t}</button>
-          ))}
-        </div>
+    <Sheet title={title.charAt(0).toUpperCase() + title.slice(1)} onClose={onClose} footer={footer}>
+      <Segmented<Kind> label="Entry type" value={type} onChange={changeType}
+        options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
 
-        <p className={`mt-4 text-center text-4xl font-bold ${amount ? '' : 'text-mut'}`}>₹{amount || '0'}</p>
-        {error && <p className="mt-1 text-center text-sm text-red">{error}</p>}
+      {/* Amount */}
+      <div className="mt-2 text-center" aria-live="polite">
+        <p className={`flex items-baseline justify-center gap-1 font-bold tracking-tight ${amount ? (type === 'income' ? 'text-grn' : 'text-tx') : 'text-mut'}`}>
+          <span className="text-2xl">₹</span>
+          <span className="text-[40px] leading-[48px]" aria-label={`Amount ${groupIN(amount)} rupees`}>{groupIN(amount)}</span>
+        </p>
+        <p className="min-h-5 text-sm text-red" role={error ? 'alert' : undefined}>{error}</p>
+      </div>
 
-        <input value={payee} onChange={(e) => setPayee(e.target.value)} placeholder="Payee or shop (e.g. Swiggy)" maxLength={60}
-          className="mt-4 w-full rounded-xl border border-line bg-card2 px-3 py-2.5 outline-none" />
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {visibleCats.map((c) => (
-            <button key={c.id} onClick={() => { userPickedCat.current = true; setCategoryId(c.id) }} className={chip(c.id === categoryId)}>
-              {c.icon} {c.name}
+      {/* Payee */}
+      <label htmlFor="add-payee" className="sr-only">{type === 'income' ? 'From (payer)' : 'Payee or shop'}</label>
+      <input id="add-payee" ref={payeeRef} value={payee} maxLength={60} autoComplete="off" enterKeyHint="done"
+        onChange={(e) => setPayee(e.target.value)} onFocus={() => setPayeeFocus(true)} onBlur={() => setPayeeFocus(false)}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        placeholder={type === 'income' ? 'From (e.g. Employer)' : 'Payee or shop (e.g. Swiggy)'}
+        className="h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none placeholder:text-mut focus:border-acc" />
+      {payeeFocus && suggestions.length > 0 && (
+        <div role="group" aria-label="Recent payees" className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4">
+          {suggestions.map((s) => (
+            <button key={s.name} onPointerDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(s.name, s.categoryId)}
+              className="press flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1.5 text-sm">
+              <span aria-hidden="true">{catById.get(s.categoryId)?.icon}</span>{titleCase(s.name)}
             </button>
           ))}
         </div>
+      )}
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {accounts.map((a) => (
-            <button key={a.id} onClick={() => setAccountId(a.id)} className={chip(a.id === accountId)}>{a.name}</button>
-          ))}
+      {/* Category */}
+      <ChipRow label="Category" rowRef={catRow}>
+        {visibleCats.map((c) => (
+          <span key={c.id} data-cat={c.id} className="flex-none">
+            <Chip on={c.id === categoryId} onClick={() => { haptic(); userPickedCat.current = true; setCategoryId(c.id) }}>
+              <span aria-hidden="true">{c.icon}</span> {c.name}
+            </Chip>
+          </span>
+        ))}
+        {!visibleCats.length && <span className="py-2 text-sm text-mut">No {type} categories yet</span>}
+      </ChipRow>
+
+      {/* Account */}
+      <ChipRow label={type === 'income' ? 'Received in' : 'Paid from'} visibleLabel>
+        {liveAccounts.map((a) => (
+          <Chip key={a.id} on={a.id === accountId} onClick={() => { haptic(); setError(''); setAccountId(a.id) }}>{a.name}</Chip>
+        ))}
+      </ChipRow>
+
+      {/* Date */}
+      <ChipRow label="Date" visibleLabel>
+        <Chip on={date === today} onClick={() => { haptic(); setDate(today); setPicking(false) }}>Today</Chip>
+        <Chip on={date === yesterday} onClick={() => { haptic(); setDate(yesterday); setPicking(false) }}>Yesterday</Chip>
+        <Chip on={customDate} onClick={() => { haptic(); setPicking(true) }}>
+          <span className="inline-flex items-center gap-1.5">
+            <Icon name="calendar" size={16} />{customDate ? dayLabel(date) : 'Pick date'}
+          </span>
+        </Chip>
+      </ChipRow>
+      {picking && (
+        <div className="mt-2 flex items-center gap-3">
+          <label htmlFor="add-date" className="text-sm text-mut">On</label>
+          <input id="add-date" type="date" value={date} max={today}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="h-11 flex-1 rounded-xl border border-line bg-card2 px-3 text-tx outline-none focus:border-acc" />
         </div>
+      )}
 
-        <div className="mt-3 flex gap-2">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-            className="flex-1 rounded-xl border border-line bg-card2 px-3 py-2.5 outline-none" />
+      {/* More */}
+      <button onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="add-more"
+        className="mt-2 flex min-h-11 items-center gap-1 text-sm font-medium text-mut">
+        <Icon name="chevronR" size={16} className={`transition-transform ${more ? 'rotate-90' : ''}`} />
+        More
+        {!more && (note.trim() || oneOff) && <span className="text-xs">· {[note.trim() && 'note', oneOff && 'one-off'].filter(Boolean).join(', ')}</span>}
+      </button>
+      {more && (
+        <div id="add-more" className="pb-3">
+          <label htmlFor="add-note" className="mb-1 block text-xs font-medium text-mut">Note (optional)</label>
+          <input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} enterKeyHint="done"
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+            className="h-11 w-full rounded-xl border border-line bg-card2 px-3 text-tx outline-none focus:border-acc" />
           {type === 'expense' && (
-            <label className="flex items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-sm">
-              <input type="checkbox" checked={oneOff} onChange={(e) => setOneOff(e.target.checked)} /> One-off
+            <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-card2 px-3">
+              <span className="text-sm">One-off <span className="text-mut">(leave out of usual day)</span></span>
+              <input type="checkbox" role="switch" checked={oneOff} onChange={(e) => setOneOff(e.target.checked)}
+                className="h-5 w-5 flex-none accent-acc" />
             </label>
           )}
         </div>
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" maxLength={120}
-          className="mt-3 w-full rounded-xl border border-line bg-card2 px-3 py-2.5 outline-none" />
+      )}
+    </Sheet>
+  )
+}
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {KEYS.map((k) => (
-            <button key={k} onClick={() => press(k)} className="rounded-xl bg-card2 py-3.5 text-xl font-semibold active:bg-line">{k}</button>
-          ))}
-        </div>
+function ChipRow({ label, visibleLabel = false, rowRef, children }: {
+  label: string; visibleLabel?: boolean; rowRef?: RefObject<HTMLDivElement | null>; children: ReactNode
+}) {
+  return (
+    <div ref={rowRef} role="group" aria-label={label}
+      className="no-scrollbar relative -mx-4 mt-2 flex items-center gap-2 overflow-x-auto px-4">
+      {visibleLabel && <span className="w-[72px] flex-none text-xs font-medium text-mut" aria-hidden="true">{label}</span>}
+      {children}
+    </div>
+  )
+}
 
-        <button onClick={save} className="mt-4 w-full rounded-2xl bg-acc py-3.5 font-semibold text-white">Save</button>
-        <div className="mt-2 flex gap-2">
-          {tx?.id && <button onClick={remove} className="flex-1 rounded-2xl border border-red py-3 text-red">Delete</button>}
-          <button onClick={onClose} className="flex-1 rounded-2xl border border-line bg-card2 py-3">Cancel</button>
-        </div>
-      </div>
+function Keypad({ onKey }: { onKey: (k: Key | 'clear') => void }) {
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const held = useRef(false)
+  const startHold = () => {
+    held.current = false
+    hold.current = setTimeout(() => { held.current = true; onKey('clear') }, 500)
+  }
+  const endHold = () => clearTimeout(hold.current)
+  useEffect(() => () => clearTimeout(hold.current), [])
+
+  return (
+    <div className="grid grid-cols-3 gap-1.5" aria-label="Amount keypad" role="group">
+      {KEYS.map((k) => k === 'back' ? (
+        <button key={k} aria-label="Delete last digit (hold to clear)" title="Hold to clear"
+          onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onPointerCancel={endHold}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={() => { if (held.current) { held.current = false; return } onKey('back') }}
+          className="press grid h-11 select-none place-items-center rounded-xl bg-card2 text-mut active:bg-line">
+          <Icon name="backspace" size={22} />
+        </button>
+      ) : (
+        <button key={k} onClick={() => onKey(k)} aria-label={k === '.' ? 'Decimal point' : k}
+          className="press h-11 select-none rounded-xl bg-card2 text-xl font-semibold text-tx active:bg-line">
+          {k}
+        </button>
+      ))}
     </div>
   )
 }
